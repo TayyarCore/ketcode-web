@@ -29,37 +29,42 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.OPENROUTER_API_KEY;
-  const model = process.env.OPENROUTER_MODEL;
-  if (!apiKey || !model) {
+  if (!apiKey) {
     return Response.json({ error: publicError(language, "configuration") }, { status: 503 });
   }
 
-  try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": new URL(request.url).origin,
-        "X-Title": "KetCode Website Design Assistant",
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: assistantInstructions(language) }, ...messages],
-        max_tokens: 220,
-        user: sessionId,
-      }),
-      signal: AbortSignal.timeout(20_000),
-    });
+  for (const model of ["openai/gpt-4.1-mini", "google/gemini-2.5-flash-lite"]) {
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": new URL(request.url).origin,
+          "X-Title": "KetCode Website Design Assistant",
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "system", content: assistantInstructions(language) }, ...messages],
+          max_tokens: 220,
+          user: sessionId,
+        }),
+        signal: AbortSignal.timeout(9_000),
+      });
 
-    if (!response.ok) throw new Error(`OpenRouter response failed with ${response.status}`);
-    const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const reply = payload.choices?.[0]?.message?.content?.trim() ?? "";
-    if (!reply) throw new Error("OpenRouter response contained no text");
+      if (!response.ok) throw new Error(`OpenRouter response failed with ${response.status}`);
+      const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const reply = payload.choices?.[0]?.message?.content?.trim() ?? "";
+      if (!reply) {
+        console.warn("Empty sales assistant reply", model);
+        continue;
+      }
 
-    return Response.json({ reply: reply.slice(0, 1_500) });
-  } catch (error) {
-    console.error("AI sales assistant request failed", error);
-    return Response.json({ error: publicError(language, "unavailable") }, { status: 502 });
+      return Response.json({ reply: reply.slice(0, 500) });
+    } catch (error) {
+      console.warn("Sales assistant attempt failed", model, error instanceof Error ? error.name : "UnknownError");
+    }
   }
+
+  return Response.json({ error: publicError(language, "unavailable") }, { status: 502 });
 }
