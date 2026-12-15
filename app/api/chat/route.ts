@@ -64,7 +64,7 @@ export async function POST(request: Request) {
   ])).join("\n");
   const instructions = assistantInstructions(language, reference);
 
-  for (const model of ["openai/gpt-4.1-mini", "google/gemini-2.5-flash-lite"]) {
+  for (const model of ["anthropic/claude-sonnet-4.6", "openai/gpt-4.1-mini"]) {
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
         method: "POST",
