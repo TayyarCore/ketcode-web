@@ -28,6 +28,12 @@
     }
   };
 
+  const nameKey = 'ketcode-visitor-name';
+  let visitorName = '';
+  try { visitorName = localStorage.getItem(nameKey) || ''; } catch {}
+  let nameAsked = false;
+  let namePending = false;
+
   const state = {
     language: document.documentElement.lang === 'en' ? 'en' : 'ar',
     messages: [], open: false, sending: false, leadOpen: false, leadSaved: false, error: '',
@@ -41,7 +47,8 @@
   function text() { return copy[state.language]; }
   function resetConversation(language) {
     state.language = language;
-    state.messages = [{ role: 'assistant', content: copy[language].welcome }];
+    state.messages = [{ role: 'assistant', content: visitorName ? (language === 'ar' ? 'حيّاك الله مجددًا، ' + visitorName + ' 👋 وش ودّك تطوّر في شغلك العقاري؟' : 'Welcome back, ' + visitorName + '! How can I help?') : copy[language].welcome }];
+    namePending = false;
     state.error = '';
     state.sending = false;
     state.leadOpen = false;
@@ -146,6 +153,32 @@
       });
       messages.appendChild(choices);
     }
+    if (namePending && !visitorName) {
+      const form = element('form', 'kc-chat-lead');
+      const field = document.createElement('input');
+      field.placeholder = t.name;
+      field.setAttribute('aria-label', t.name);
+      field.maxLength = 40;
+      field.required = true;
+      const save = element('button', '', state.language === 'ar' ? 'تذكّر اسمي على هذا المتصفح' : 'Remember my name on this browser');
+      save.type = 'submit';
+      const skip = element('button', '', state.language === 'ar' ? 'تخطي' : 'Skip');
+      skip.type = 'button';
+      skip.addEventListener('click', () => { namePending = false; render(); });
+      form.append(field, save, skip);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const value = field.value.trim();
+        if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,39}$/u.test(value)) { field.setCustomValidity(state.language === 'ar' ? 'أدخل اسمًا صحيحًا' : 'Enter a valid name'); field.reportValidity(); return; }
+        visitorName = value;
+        try { localStorage.setItem(nameKey, value); } catch {}
+        namePending = false;
+        state.messages.push({role:'assistant', content: state.language === 'ar' ? 'تشرفنا، ' + value : 'Nice to meet you, ' + value});
+        render();
+      });
+      field.addEventListener('input', () => field.setCustomValidity(''));
+      messages.appendChild(form);
+    }
     if (state.sending) messages.appendChild(element('p', 'kc-chat-note', t.sending));
     if (state.error) {
       const error = element('p', 'kc-chat-error', state.error);
@@ -185,6 +218,7 @@
     form.appendChild(element('h3', '', t.followUpTitle));
 
     const name = document.createElement('input');
+    name.value = visitorName;
     name.name = 'name'; name.required = true; name.minLength = 2; name.maxLength = 100; name.placeholder = t.name;
     const method = document.createElement('select');
     method.name = 'contactMethod'; method.setAttribute('aria-label', t.contactMethod);
@@ -234,6 +268,7 @@
       state.error = t.turnLimit; render(); return;
     }
 
+    namePending = false;
     state.messages.push({ role: 'user', content });
     state.sending = true; state.error = ''; render();
     try {
@@ -244,6 +279,11 @@
       const payload = await response.json();
       if (!response.ok || !payload.reply) throw new Error(payload.error || t.genericError);
       state.messages.push({ role: 'assistant', content: payload.reply });
+      if (!visitorName && !nameAsked && state.messages.filter(m => m.role === 'user').length >= 3) {
+        nameAsked = true;
+        namePending = true;
+        state.messages.push({role:'assistant', content: state.language === 'ar' ? 'بالمناسبة، ممكن أعرف اسمك؟ (اختياري)' : 'By the way, may I know your name? (Optional)'});
+      }
     } catch (error) {
       state.error = error instanceof Error ? error.message : t.genericError;
     } finally {
