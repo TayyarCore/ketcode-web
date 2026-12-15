@@ -123,6 +123,16 @@
         }
         bubble.appendChild(sources);
       }
+      if (message.role === 'assistant' &&
+          /(?:^|[^0-9٠-٩])(?:990|٩٩٠|490|٤٩٠)(?![0-9٠-٩])/.test(message.content) &&
+          /ريال|ر\.س|SAR|الموقع|website/i.test(message.content)) {
+        const pricing = element('a', '', state.language === 'ar' ? 'أسعار الموقع وتفاصيل الباقة' : 'Website pricing and package details');
+        pricing.href = 'https://ketcode.com/websites#pricing';
+        pricing.target = '_blank';
+        pricing.rel = 'noopener noreferrer';
+        pricing.style.cssText = 'display:block;color:inherit;text-decoration:underline;margin-top:6px';
+        bubble.appendChild(pricing);
+      }
       row.appendChild(bubble);
       messages.appendChild(row);
     });
