@@ -76,10 +76,11 @@ function bind(selector, action, error) {
 }
 bind('#email',async value => {
   email = value;
-  await call('/auth/v1/otp',{email,create_user:ordering});
+  const redirect = location.origin + '/orders.html' + (ordering ? '?service=smart' : '');
+  await call('/auth/v1/otp?redirect_to=' + encodeURIComponent(redirect),{email,create_user:ordering});
   $('#email').hidden = true;
   $('#otp').hidden = false;
-  return 'أدخل الرمز المرسل إلى بريدك.';
+  return 'افتح رابط الدخول في بريدك أو أدخل رمز التحقق إذا وصلك رمز.';
 },'تعذّر إرسال الرمز. تأكد من بريد الحساب وحاول لاحقًا.');
 bind('#otp',async value => {
   const session = await call('/auth/v1/verify',{email,token:value,type:'email'});
@@ -101,3 +102,20 @@ $('#exit').onclick = async () => {
   try { await call('/auth/v1/logout?scope=local',{}); } finally { location.reload(); }
 };
 window.addEventListener('pageshow',event => { if (event.persisted) location.reload(); });
+
+async function acceptEmailLink() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  if (!fragment.has('access_token') && !fragment.has('error')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  token = fragment.get('access_token');
+  try {
+    if (!token || !(await call('/auth/v1/user')).email_confirmed_at) throw Error();
+    $('#email').hidden = $('#otp').hidden = true;
+    $('main').hidden = $('#exit').hidden = false;
+    await refresh();
+  } catch {
+    if ($('main').hidden) token = null;
+    message.textContent = 'تعذر فتح الطلبات. اطلب رابطًا جديدًا أو حدّث الطلبات.';
+  }
+}
+acceptEmailLink();
