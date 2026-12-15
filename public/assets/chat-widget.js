@@ -101,10 +101,29 @@
 
     const messages = element('div', 'kc-chat-messages');
     messages.setAttribute('aria-live', 'polite');
-    state.messages.forEach((message) => {
+    state.messages.forEach((message, index) => {
       const row = element('div', 'kc-chat-message');
       row.dataset.role = message.role;
-      row.appendChild(element('div', 'kc-chat-bubble', message.content));
+      const bubble = element('div', 'kc-chat-bubble', message.content);
+      const context = message.content + ' ' + (state.messages[index - 1]?.content || '');
+      if (message.role === 'assistant' && /خصوصي|حماية البيانات|مشاركة البيانات|تشاركون بيانات|بياناتي|الإفصاح|ملكية البيانات|privacy|PDPL|data protection|share my data/i.test(context)) {
+        const ar = state.language === 'ar';
+        const sources = element('div', 'kc-chat-sources');
+        const base = 'https://dgp.sdaia.gov.sa/wps/portal/pdp/knowledgecenter/details/';
+        for (const [slug, label] of [
+          ['PDPL', ar ? 'نظام حماية البيانات الشخصية' : 'Saudi PDPL'],
+          ['PDPL2', ar ? 'اللائحة التنفيذية' : 'Implementing regulation'],
+        ]) {
+          const link = element('a', '', label);
+          link.href = base + slug + '/';
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.style.cssText = 'display:block;color:inherit;text-decoration:underline;margin-top:6px';
+          sources.appendChild(link);
+        }
+        bubble.appendChild(sources);
+      }
+      row.appendChild(bubble);
       messages.appendChild(row);
     });
 
