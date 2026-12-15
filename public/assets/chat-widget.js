@@ -11,7 +11,7 @@
       saving: 'جارٍ الحفظ...', cancel: 'إلغاء', leadSaved: 'تم استلام طلبك. سيتواصل معك فريق KetCode بعد مراجعة الاحتياج.',
       turnLimit: 'وصلت المحادثة إلى الحد المسموح. يمكنك طلب متابعة بشرية.',
       genericError: 'تعذر إكمال الطلب الآن. حاول مرة أخرى.',
-      notice: 'مساعد رقمي للحلول التقنية العقارية. تُعالج الرسائل عبر مزود ذكاء اصطناعي؛ لا تشارك كلمات مرور أو بيانات دفع أو معلومات حساسة.'
+      notice: 'يعالج مزوّد ذكاء اصطناعي رسائلك. لا تشارك بيانات حساسة أو معلومات دفع.'
     },
     en: {
       title: 'KetCode Assistant', subtitle: "Real estate technology", open: 'Chat with us', close: 'Close',
@@ -24,7 +24,7 @@
       leadSaved: 'Your request was received. The KetCode team will review it and contact you.',
       turnLimit: 'This chat has reached its message limit. You can request a human follow-up.',
       genericError: 'The request could not be completed. Please try again.',
-      notice: 'A digital assistant for real estate technology. Messages are processed by an AI provider; do not share passwords, payment details, or sensitive information.'
+      notice: 'An AI provider processes messages. Keep sensitive and payment details private.'
     }
   };
 
@@ -78,7 +78,7 @@
     const header = element('header', 'kc-chat-header');
     const brand = element('div', 'kc-chat-brand');
     const brandCopy = element('div');
-    brandCopy.append(element('strong', '', t.title), element('small', '', t.subtitle));
+    brandCopy.append(element('strong', '', t.title));
     brand.append(element('span', 'kc-chat-brand-mark', 'K'), brandCopy);
     const close = element('button', 'kc-chat-close', '×');
     close.type = 'button';
@@ -86,8 +86,6 @@
     close.addEventListener('click', () => { state.open = false; render(); root.querySelector('.kc-chat-launcher')?.focus(); });
     header.append(brand, close);
 
-    const toolbar = element('div', 'kc-chat-toolbar');
-    toolbar.appendChild(element('span', 'kc-chat-status', t.status));
     const languages = element('div', 'kc-chat-languages');
     [['ar', 'العربية'], ['en', 'English']].forEach(([language, label], index) => {
       const button = element('button', 'kc-chat-language', label);
@@ -97,7 +95,7 @@
       languages.appendChild(button);
       if (index === 0) languages.appendChild(element('span', '', '|'));
     });
-    toolbar.appendChild(languages);
+    header.insertBefore(languages, close);
 
     const messages = element('div', 'kc-chat-messages');
     messages.setAttribute('aria-live', 'polite');
@@ -175,7 +173,8 @@
     compose.addEventListener('submit', (event) => { event.preventDefault(); const value = input.value; input.value = ''; sendMessage(value); });
     compose.append(input, send);
 
-    panel.append(header, toolbar, messages, followUp, compose, element('p', 'kc-chat-disclaimer', t.notice));
+    messages.appendChild(followUp);
+    panel.append(header, messages, compose, element('p', 'kc-chat-disclaimer', t.notice));
     root.appendChild(panel);
     requestAnimationFrame(() => { messages.scrollTop = messages.scrollHeight; });
   }
