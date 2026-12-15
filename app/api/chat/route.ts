@@ -7,6 +7,31 @@ const MAX_BODY_BYTES = 12_000;
 const CHAT_LIMIT = 20;
 const CHAT_WINDOW_MS = 60 * 60 * 1000;
 
+// Only public, fixed URLs. No visitor data, cookies or credentials go to these sites.
+async function productExcerpt(url: string) {
+  try {
+    const response = await fetch(url, {
+      redirect: "error",
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) return "";
+    const html = (await response.text()).slice(0, 600_000)
+      .replace(/<(script|style|svg|template|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, "")
+      .replace(/<span data-lang="en">[\s\S]*?<\/span>/gi, "");
+    const lines = new Set<string>();
+    for (const match of html.matchAll(/<(h[1-4]|p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)) {
+      const line = match[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      if (/[ء-ي]/.test(line) && line.length <= 350 && !/[0-9٠-٩]|ريال|تجريبي/.test(line)) lines.add(line);
+    }
+    if (lines.size) return url + "\n" + [...lines].join("\n").slice(0, 1800);
+  } catch {
+    // Keep the curated knowledge available during upstream failures.
+  }
+  console.warn("Product reference unavailable", url);
+  return "";
+}
+
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) return Response.json({ error: "Request too large." }, { status: 413 });
@@ -33,6 +58,12 @@ export async function POST(request: Request) {
     return Response.json({ error: publicError(language, "configuration") }, { status: 503 });
   }
 
+  const reference = (await Promise.all([
+    productExcerpt("https://ketcode.com/"),
+    productExcerpt("https://www.tayyar.app/"),
+  ])).join("\n");
+  const instructions = assistantInstructions(language, reference);
+
   for (const model of ["openai/gpt-4.1-mini", "google/gemini-2.5-flash-lite"]) {
     try {
       const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -41,11 +72,11 @@ export async function POST(request: Request) {
           Authorization: `Bearer ${apiKey}`,
           "Content-Type": "application/json",
           "HTTP-Referer": new URL(request.url).origin,
-          "X-Title": "KetCode Website Design Assistant",
+          "X-Title": "KetCode Real Estate Technology Advisor",
         },
         body: JSON.stringify({
           model,
-          messages: [{ role: "system", content: assistantInstructions(language) }, ...messages],
+          messages: [{ role: "system", content: instructions }, ...messages],
           max_tokens: 220,
           user: sessionId,
         }),
