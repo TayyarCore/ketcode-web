@@ -125,7 +125,7 @@
       }
       if (message.role === 'assistant' &&
           /(?:^|[^0-9٠-٩])(?:[5٥][,٬ ]?[9٩][9٩][0٠]|990|٩٩٠|490|٤٩٠)(?![0-9٠-٩])/.test(message.content) &&
-          /ريال|ر\.س|SAR|الموقع|website|المبيعات الذكية|smart sales/i.test(message.content)) {
+          /ريال|ر\.س|SAR|الموقع|website|التحول الذكي|smart transformation/i.test(message.content)) {
         const pricing = element('a', '', state.language === 'ar' ? 'الأسعار وتفاصيل الباقة' : 'Pricing and package details');
         pricing.href = 'https://ketcode.com/websites#pricing';
         pricing.target = '_blank';
