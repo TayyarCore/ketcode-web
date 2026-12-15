@@ -45,6 +45,11 @@
   font: 800 17px/1 Sora, Arial, sans-serif;
 }
 
+.kc-chat-root .kc-chat-panel {
+  padding: 0;
+  margin: 0;
+}
+
 .kc-chat-panel {
   display: flex;
   flex-direction: column;
@@ -57,11 +62,13 @@
   box-shadow: 0 24px 70px rgba(11, 15, 20, .22);
 }
 
-.kc-chat-header {
+.kc-chat-panel > .kc-chat-header {
+  position: relative;
+  margin: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
+  padding: 6px 10px 6px 52px;
   gap: 6px;
   flex-shrink: 0;
   background: #0b0f14;
@@ -81,7 +88,15 @@
 }
 .kc-chat-brand strong { display: block; font-size: 15px; }
 .kc-chat-brand small { display: block; margin-top: 3px; color: #cbd5e1; font-size: 11px; }
-.kc-chat-close { border: 0; border-radius: 10px; background: transparent; color: #cbd5e1; font-size: 25px; line-height: 1; }
+.kc-chat-header .kc-chat-close {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: #cbd5e1; font-size: 25px; line-height: 1;
+}
 .kc-chat-close:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 
 .kc-chat-close { width: 36px; height: 36px; }
