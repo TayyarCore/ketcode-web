@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>متابعة طلباتي | KetCode</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f7fb;color:#132746;font:17px/1.8 Tahoma,Arial;margin:auto;padding:24px;max-width:820px}
+header{display:flex;align-items:center;justify-content:space-between}a{color:#174785;font-weight:bold}
+article,form{background:white;padding:clamp(16px,4vw,32px);border:1px solid #dce3ed;border-radius:20px;margin:18px 0;overflow-wrap:anywhere}
+input,button{font:inherit;padding:10px 15px;border-radius:10px;border:1px solid #bdccdb}
+input,progress{width:100%;margin:10px 0;accent-color:#147969}button{background:#163c78;color:white;cursor:pointer}button:disabled{opacity:.5}
+h2,h3{margin:0 0 10px}h3{color:#147969}summary{cursor:pointer}#message{color:#81470a}
+</style></head><body>
+<header><a href="/">KetCode</a><button hidden id="exit">خروج</button></header>
+<h1>متابعة طلباتي</h1>
+<p role="status" id="message"></p>
+<form id="email"><label>بريد حسابك<input type="email" required dir="ltr" autocomplete="email"></label><button>أرسل رمز الدخول</button></form>
+<form id="otp" hidden><label>رمز التحقق من بريدك<input required inputmode="numeric" pattern="[0-9]{6,10}" autocomplete="one-time-code" dir="ltr"></label><button>دخول</button> <a href="">تغيير البريد أو إعادة الإرسال</a></form>
+<main hidden>
+<form id="request" hidden><h2>طلب خدمة التحول الذكي</h2><p>سيُرسل طلبك للمراجعة دون تحصيل أي مبلغ الآن.</p>
+<label>اسم المنشأة<input required maxlength="120" pattern=".*\S.*"></label><button>تأكيد الطلب</button></form>
+<button id="reload">تحديث الطلبات</button>
+<div id="orders"></div>
+<a id="start" href="/websites#pricing">استعراض الخدمات</a>
+</main><script type="module" src="/delivery.mjs"></script></body></html>
