@@ -165,11 +165,11 @@
     input.maxLength = 500;
     input.placeholder = t.placeholder;
     input.setAttribute('aria-label', t.placeholder);
-    input.disabled = state.sending || userTurns >= 5;
+    input.disabled = state.sending || userTurns >= 20;
     const send = element('button', '', t.send);
     send.type = 'submit';
     send.disabled = true;
-    input.addEventListener('input', () => { send.disabled = !input.value.trim() || state.sending || userTurns >= 5; });
+    input.addEventListener('input', () => { send.disabled = !input.value.trim() || state.sending || userTurns >= 20; });
     compose.addEventListener('submit', (event) => { event.preventDefault(); const value = input.value; input.value = ''; sendMessage(value); });
     compose.append(input, send);
 
@@ -230,7 +230,7 @@
     const t = text();
     const content = value.trim().slice(0, 500);
     if (!content || state.sending) return;
-    if (state.messages.filter((message) => message.role === 'user').length >= 5) {
+    if (state.messages.filter((message) => message.role === 'user').length >= 20) {
       state.error = t.turnLimit; render(); return;
     }
 
