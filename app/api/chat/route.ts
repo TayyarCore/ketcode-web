@@ -3,7 +3,7 @@ import { isRateLimited, requestIdentity } from "../../../lib/rate-limit";
 
 export const runtime = "nodejs";
 
-const MAX_BODY_BYTES = 12_000;
+const MAX_BODY_BYTES = 65_536;
 const CHAT_LIMIT = 20;
 const CHAT_WINDOW_MS = 60 * 60 * 1000;
 
@@ -77,21 +77,21 @@ export async function POST(request: Request) {
         body: JSON.stringify({
           model,
           messages: [{ role: "system", content: instructions }, ...messages],
-          max_tokens: 220,
+          max_tokens: 600,
           user: sessionId,
         }),
         signal: AbortSignal.timeout(9_000),
       });
 
       if (!response.ok) throw new Error(`OpenRouter response failed with ${response.status}`);
-      const payload = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const payload = (await response.json()) as { choices?: Array<{ finish_reason?: string; message?: { content?: string } }> };
       const reply = payload.choices?.[0]?.message?.content?.trim() ?? "";
-      if (!reply) {
+      if (!reply || payload.choices?.[0]?.finish_reason === "length" || reply.length > 2000) {
         console.warn("Empty sales assistant reply", model);
         continue;
       }
 
-      return Response.json({ reply: reply.slice(0, 500) });
+      return Response.json({ reply });
     } catch (error) {
       console.warn("Sales assistant attempt failed", model, error instanceof Error ? error.name : "UnknownError");
     }
