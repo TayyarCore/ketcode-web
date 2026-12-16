@@ -33,6 +33,7 @@
   try { visitorName = localStorage.getItem(nameKey) || ''; } catch {}
   let nameAsked = false;
   let namePending = false;
+  let rememberOffered = false;
 
   const state = {
     language: document.documentElement.lang === 'en' ? 'en' : 'ar',
@@ -49,6 +50,8 @@
     state.language = language;
     state.messages = [{ role: 'assistant', content: visitorName ? (language === 'ar' ? 'حيّاك الله مجددًا، ' + visitorName + ' 👋 وش ودّك تطوّر في شغلك العقاري؟' : 'Welcome back, ' + visitorName + '! How can I help?') : copy[language].welcome }];
     namePending = false;
+    nameAsked = false;
+    rememberOffered = false;
     state.error = '';
     state.sending = false;
     state.leadOpen = false;
@@ -153,31 +156,15 @@
       });
       messages.appendChild(choices);
     }
-    if (namePending && !visitorName) {
-      const form = element('form', 'kc-chat-lead');
-      const field = document.createElement('input');
-      field.placeholder = t.name;
-      field.setAttribute('aria-label', t.name);
-      field.maxLength = 40;
-      field.required = true;
-      const save = element('button', '', state.language === 'ar' ? 'تذكّر اسمي على هذا المتصفح' : 'Remember my name on this browser');
-      save.type = 'submit';
-      const skip = element('button', '', state.language === 'ar' ? 'تخطي' : 'Skip');
-      skip.type = 'button';
-      skip.addEventListener('click', () => { namePending = false; render(); });
-      form.append(field, save, skip);
-      form.addEventListener('submit', event => {
-        event.preventDefault();
-        const value = field.value.trim();
-        if (!/^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,39}$/u.test(value)) { field.setCustomValidity(state.language === 'ar' ? 'أدخل اسمًا صحيحًا' : 'Enter a valid name'); field.reportValidity(); return; }
-        visitorName = value;
-        try { localStorage.setItem(nameKey, value); } catch {}
-        namePending = false;
-        state.messages.push({role:'assistant', content: state.language === 'ar' ? 'تشرفنا، ' + value : 'Nice to meet you, ' + value});
+    if (visitorName && rememberOffered) {
+      const save = element('button', 'kc-chat-choice', state.language === 'ar' ? 'تذكّر اسمي على هذا المتصفح' : 'Remember my name on this browser');
+      save.type = 'button';
+      save.addEventListener('click', () => {
+        try { localStorage.setItem(nameKey, visitorName); } catch {}
+        rememberOffered = false;
         render();
       });
-      field.addEventListener('input', () => field.setCustomValidity(''));
-      messages.appendChild(form);
+      messages.appendChild(save);
     }
     if (state.sending) messages.appendChild(element('p', 'kc-chat-note', t.sending));
     if (state.error) {
@@ -268,6 +255,18 @@
       state.error = t.turnLimit; render(); return;
     }
 
+    if (namePending && !visitorName) {
+      const candidate = content.replace(/^(?:اسمي|أنا|انا|معك|معاك|my name is|I am|I'm)\s+/iu, '').trim();
+      if (/^[\p{L}\p{M}][\p{L}\p{M} .'-]{0,39}$/u.test(candidate) &&
+          candidate.split(/\s+/).length <= 3 &&
+          !/^(?:لا|نعم|طيب|تمام|كيف|ليش|كم|وش|أبي|ابي|ما|ممكن|شكرا|تخطي|no|yes|skip|thanks|how|what|why|not)\b/iu.test(candidate) &&
+          !/^(?:لا|نعم|طيب|تمام|كيف|ليش|كم|وش|أبي|ابي|ما|ممكن|شكرا|تخطي)(?:\s|$)/u.test(candidate)) {
+        visitorName = candidate;
+        rememberOffered = true;
+      }
+    } else {
+      rememberOffered = false;
+    }
     namePending = false;
     state.messages.push({ role: 'user', content });
     state.sending = true; state.error = ''; render();
@@ -278,12 +277,13 @@
       });
       const payload = await response.json();
       if (!response.ok || !payload.reply) throw new Error(payload.error || t.genericError);
-      state.messages.push({ role: 'assistant', content: payload.reply });
+      let reply = payload.reply;
       if (!visitorName && !nameAsked && state.messages.filter(m => m.role === 'user').length >= 3) {
         nameAsked = true;
         namePending = true;
-        state.messages.push({role:'assistant', content: state.language === 'ar' ? 'بالمناسبة، ممكن أعرف اسمك؟ (اختياري)' : 'By the way, may I know your name? (Optional)'});
+        reply += state.language === 'ar' ? '\n\nعلى فكرة، مين معي؟' : '\n\nBy the way, who am I speaking with?';
       }
+      state.messages.push({ role: 'assistant', content: reply });
     } catch (error) {
       state.error = error instanceof Error ? error.message : t.genericError;
     } finally {
