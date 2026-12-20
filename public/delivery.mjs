@@ -27,6 +27,42 @@ async function call(path, body) {
   return response.status === 204 ? null : response.json();
 }
 
+async function pairing(card,id) {
+  const check = async issue => {
+    const response = await fetch('/api/site-code',{method:'POST',cache:'no-store',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({id,issue})});
+    if (!response.ok) throw Error();
+    return response.json();
+  };
+  const state = await check(false);
+  if (state.status === 'linked') return add(card,'p','الموقع مرتبط بتيار للمعاينة الخاصة.');
+  if (state.status !== 'ready') return;
+  add(card,'h3','ربط الموقع بتيار');
+  add(card,'p','من إعدادات تيار افتح التكاملات ثم ربط الموقع الإلكتروني. إصدار رمز جديد يلغي السابق.');
+  const button = add(card,'button','إصدار رمز الربط');
+  button.type = 'button';
+  const output = add(card,'p','');
+  output.setAttribute('role','status');
+  let timer;
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const result = await check(true);
+      if (result.status === 'wait') { message.textContent='انتظر دقيقة من آخر إصدار.'; return; }
+      clearTimeout(timer);
+      message.textContent='';
+      output.replaceChildren();
+      if (result.status === 'linked') { button.hidden=true; output.textContent='الموقع مرتبط بتيار.'; return; }
+      if (!result.code) throw Error();
+      add(output,'bdi',result.code.match(/.{4}/g).join('-')).dir='ltr';
+      add(output,'span',' · صالح لمرة واحدة خلال ٣٠ دقيقة للمعاينة الخاصة فقط.');
+      timer=setTimeout(()=>{output.textContent='انتهت صلاحية الرمز.';},1800000);
+    } catch { message.textContent='تعذّر إصدار الرمز. حدّث الطلبات وحاول مجددًا.'; }
+    finally { button.disabled=false; }
+  };
+}
+
 function render(order) {
   const card = add($('#orders'),'article','');
   add(card,'h2', order.organization);
@@ -44,13 +80,14 @@ function render(order) {
   if (!pending.length) add(card,'p','لا توجد مهام مطلوبة منك حاليًا.');
   const actions = add(card,'ul','');
   pending.forEach(step => add(actions,'li',step.title));
+  void pairing(card,order.id).catch(()=>{});
   const details = add(card,'details','');
   add(details,'summary','جميع خطوات التسليم');
   steps.forEach(step => add(details,'p',(step.done ? '✓ مكتمل · ' : 'متبقٍ · ') + step.title));
 }
 
 async function refresh() {
-  const orders = await call('/rest/v1/delivery_orders?select=organization,service,stage,starts_on,ends_on,delivery_steps(*)&order=created_at.desc');
+  const orders = await call('/rest/v1/delivery_orders?select=id,organization,service,stage,starts_on,ends_on,delivery_steps(*)&order=created_at.desc');
   $('#orders').replaceChildren();
   $('#request').hidden = !ordering || orders.length > 0;
   if (!orders.length && !ordering) add($('#orders'),'p','لا توجد طلبات مرتبطة بهذا الحساب. لتأكيد ربط مشروع سابق تواصل مع contactus@ketcode.com');
