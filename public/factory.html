@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>إدارة التسليم | KetCode Factory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#152c48;font:15px/1.65 Tahoma,Arial}
+header,.row,nav,.task{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{background:#102942;color:white;padding:16px 5%;border-bottom:3px solid #21b69d}
+header b{font:700 20px Arial;letter-spacing:.3px}header span{color:#73e6cf}
+main{width:min(1220px,94%);margin:26px auto}h1,h2,h3,p{margin:0 0 10px}h1{font-size:26px}h2{font-size:21px}
+small,.muted,label{color:#526981;font-size:14px}button,input,textarea,select{font:inherit;color:inherit;padding:9px 13px;border:1px solid #d6e1eb;border-radius:10px;background:white}
+button{cursor:pointer;color:#173951;font-weight:bold}button:hover{border-color:#108074}button:disabled{opacity:.6;cursor:wait}
+.primary,nav button.active{background:#08786b;color:white;border-color:#08786b}
+input:not([type=checkbox]),textarea{width:100%;color:#152c48}input[type=checkbox]{accent-color:#08786b;width:19px;height:19px;cursor:pointer}
+:focus-visible{outline:3px solid #49cabb}textarea{resize:vertical}label{display:block}label input,label textarea{margin-top:5px}
+.push{margin-inline-start:auto}.panel,dialog{background:white;border:1px solid #dee7ed;border-radius:18px;padding:22px;box-shadow:0 5px 16px #12365205}
+#login{max-width:430px;margin:10vh auto}#login button{margin-top:14px;width:100%}
+#stats,.grid,.fields{display:grid;gap:14px;margin:16px 0;grid-template-columns:repeat(3,1fr)}
+#stats div{background:white;border:1px solid #dde6ee;padding:14px 20px;border-radius:14px;color:#526981}
+#stats b{display:block;font:700 26px Arial;color:#08786b;margin-top:5px}
+.grid{grid-template-columns:320px minmax(0,1fr);align-items:start}.fields{grid-template-columns:1fr 1fr}
+aside{display:grid;gap:10px}.project{width:100%;text-align:right;padding:16px;overflow-wrap:anywhere}.project.active{border-color:#088776;background:#effbf8;box-shadow:inset -4px 0 #088776}
+progress{width:100%;accent-color:#088776;height:10px}nav{margin:20px 0 12px;gap:5px}nav button{font-size:14px;border-color:transparent;padding:8px 11px}
+.task{border-bottom:1px solid #e6edf3;padding:10px 0}.task textarea{flex:1;min-width:120px;padding:6px;line-height:1.45;resize:vertical}.task label{display:flex;align-items:center}
+.task.done textarea{background:#f0faf6;color:#216954}.badge{background:#edf3fb;color:#295582;padding:4px 10px;border-radius:12px;font-size:13px}
+footer{position:sticky;bottom:0;background:white;border-top:1px solid #dbe6ef;padding:14px 0 4px;margin-top:16px}
+#status{position:sticky;top:5px;z-index:2;background:#fff3d9;color:#754407;border-radius:12px;padding:12px;margin-bottom:10px}#status:empty,[hidden]{display:none!important}
+dialog{width:min(550px,95%);color:inherit;overflow-wrap:anywhere}dialog::backdrop{background:#0a213a77}summary{cursor:pointer}#preview p{white-space:pre-wrap}
+@media(max-width:760px){.grid,.fields{grid-template-columns:1fr}#stats{gap:5px}#stats div{padding:10px;font-size:12px}.panel{padding:14px}#list{max-height:225px;overflow:auto}.task label{font-size:12px}header{font-size:13px}nav button{padding:7px}h1{font-size:22px}}
+</style>
+<header><b dir="ltr">KetCode <span>Factory</span></b> إدارة التسليم <button class="push" id="exit" hidden>خروج</button></header>
+<main>
+<div role="status" id="status"></div>
+<form class="panel" id="login" hidden><h2>دخول فريق كيت كود</h2><p class="muted">للحسابات المخوّلة بإدارة المشاريع فقط</p>
+<label>البريد الإلكتروني<input required dir="ltr" type="email" id="email" autocomplete="email"></label>
+<label hidden id="verify">رمز التحقق<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
+<button class="primary" id="send">أرسل رمز الدخول</button><button type="button" hidden id="reset">تغيير البريد أو إعادة الإرسال</button></form>
+<section hidden id="app">
+<div class="row"><h1>متابعة العملاء</h1><button class="push" id="reload">تحديث البيانات</button></div>
+<div id="stats"></div>
+<div class="grid"><aside><input id="search" type="search" placeholder="بحث بالمنشأة أو الخدمة أو المرحلة" aria-label="بحث">
+<div id="list"></div></aside>
+<section class="panel" id="editor">
+<div class="row"><h2 id="company"></h2><span class="badge" id="linked"></span><button class="push" id="view">معاينة العميل</button></div>
+<div id="percent"></div><progress id="meter" max="100" aria-label="الإنجاز"></progress>
+<nav><button data-tab="tasks">المهام</button><button data-tab="service">الخدمة والاشتراك</button><button data-tab="docs">المستندات</button><button data-tab="notes">ملاحظات الفريق</button></nav>
+<div id="tasks"><div class="row"><select id="filter" aria-label="تصفية المهام"><option value="all">كل المهام</option><option value="pending">المتبقية</option><option value="done">المكتملة</option></select><button class="push" id="add">+ إضافة مهمة</button></div>
+<p class="muted">كل مهمة تظهر للعميل. حدّد «على العميل» فقط إذا كانت تتطلب إجراءً منه.</p><div id="rows"></div></div>
+<div id="service" hidden><p>تظهر الخدمة والمرحلة والتواريخ في بطاقة العميل.</p>
+<div class="fields"><label>الخدمة<input id="product" maxlength="120"></label><label>مرحلة التنفيذ<input id="stage" maxlength="160"></label>
+<label>بداية الخدمة<input type="date" id="start"></label><label>نهاية الخدمة<input type="date" id="end"></label></div>
+<label>تفاصيل الاشتراك والتجديد · للفريق فقط<textarea id="subscription" rows="3" maxlength="1500"></textarea></label></div>
+<div id="docs" hidden><h3>سجل المستندات والمتطلبات</h3><p class="muted">سجل داخلي للأسماء وحالة الاستلام. ضع علامة على ما تم استلامه.</p><button id="addDoc">+ إضافة مستند</button><div id="docRows"></div></div>
+<div id="notes" hidden><p class="badge">خاص بالفريق ولا يظهر للعميل</p><label>موعد التسليم الداخلي<input type="date" id="due"></label><label>ملاحظات المتابعة<textarea id="note" maxlength="5000" rows="7"></textarea></label></div>
+<footer class="row"><button class="primary" id="save">حفظ التغييرات</button><button id="discard">تراجع</button><small id="dirty"></small></footer>
+</section></div></section>
+<dialog id="modal"><button id="close">إغلاق</button><p class="muted">معاينة بطاقة العميل حسب التعديلات الحالية</p><div id="preview"></div></dialog>
+</main>
+<script type="module">
+import {progress} from '/progress.mjs';
+const $=id=>document.getElementById(id), key='ketcode.factory.access';
+let token, config, orders=[], original, draft, dirty=false, busy=false;
+const msg=t=>$('status').textContent=t;
+function node(parent,tag,value=''){
+ const el=document.createElement(tag);el.textContent=value;parent.append(el);return el;
+}
+function clear(){token=null;try{sessionStorage.removeItem(key)}catch{}}
+async function call(path,body){
+ config??=await fetch('/api/delivery-config',{cache:'no-store'}).then(r=>r.json());
+ if(!config.url?.startsWith('https://')||!config.key)throw Error();
+ const headers={apikey:config.key,'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const r=await fetch(config.url+path,{method:'POST',headers,cache:'no-store',body:JSON.stringify(body)});
+ if(!r.ok)throw Error(String(r.status));
+ return r.status===204?null:r.json();
+}
+async function run(fn){
+ if(busy)return;
+ busy=true;msg('جارٍ التحديث…');$('app').inert=$('login').inert=true;
+ try{await fn()}catch(e){
+ if(token&&['401','403'].includes(e.message)){
+ dirty=false;orders=[];original=draft=null;clear();$('app').hidden=$('exit').hidden=true;$('login').hidden=false;reset();
+ msg(e.message==='403'?'هذا الحساب غير مخوّل بإدارة المشاريع.':'انتهت الجلسة. سجّل الدخول مجددًا.');
+ }else msg(e.message==='409'?'تعارض في البيانات. راجع التغييرات ثم حدّث البيانات.':token?'تعذر إتمام العملية. تحقق من الاتصال والبيانات وحاول مجددًا.':'تعذر الدخول. تحقق من البريد أو الرمز وحاول مرة أخرى.');
+ }finally{busy=false;$('app').inert=$('login').inert=false}
+}
+function reset(){
+ $('verify').hidden=$('reset').hidden=true;$('email').readOnly=$('code').required=false;
+ $('code').value='';$('send').textContent='أرسل رمز الدخول';
+}
+$('reset').onclick=()=>{reset();msg('')};
+$('login').onsubmit=e=>{
+ e.preventDefault();run(async()=>{
+ if(token){await load();return}
+ const email=$('email').value.trim();
+ if($('verify').hidden){
+ await call('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+'/factory'),{email,create_user:false});
+ $('verify').hidden=$('reset').hidden=false;$('email').readOnly=$('code').required=true;
+ $('send').textContent='دخول';msg('أدخل رمز التحقق المرسل إلى بريدك.');return;
+ }
+ const res=await call('/auth/v1/verify',{email,token:$('code').value.trim(),type:'email'});
+ if(!res.access_token)throw Error();
+ token=res.access_token;await load();
+ });
+};
+const allow=()=>!dirty||confirm('تجاهل التعديلات غير المحفوظة؟');
+$('exit').onclick=async()=>{
+ if(busy||!allow())return;
+ dirty=false;$('app').hidden=true;$('exit').hidden=true;
+ const request=call('/auth/v1/logout?scope=local',{});clear();
+ try{await request}catch{}finally{location.reload()}
+};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+window.onpageshow=e=>{if(e.persisted)location.reload()};
+async function load(save=false){
+ const data=await call('/rest/v1/rpc/factory_console',save?{prior:original,edits:draft}:{});
+ if(!Array.isArray(data))throw Error();
+ orders=data;try{sessionStorage.setItem(key,token)}catch{}
+ $('login').hidden=true;$('app').hidden=$('exit').hidden=false;
+ $('stats').replaceChildren();
+ for(const [title,value] of [['طلبات الخدمة',orders.length],['مهام متبقية',orders.flatMap(o=>o.steps).filter(s=>!s.done).length],['بدون حساب مرتبط',orders.filter(o=>!o.linked).length]]){
+ node(node($('stats'),'div',title),'b',value);
+ }
+ select(orders.find(o=>o.id===original?.id)||orders[0],save);
+ msg(save?'تم حفظ التغييرات.':'');
+}
+$('reload').onclick=()=>{if(allow())run(()=>load())};
+function list(){
+ $('list').replaceChildren();
+ for(const o of orders.filter(o=>[o.organization,o.service,o.stage].join(' ').includes($('search').value.trim()))){
+ const btn=node($('list'),'button');btn.className='project'+(o===original?' active':'');
+ const line=node(btn,'div');line.className='row';node(line,'strong',o.organization);node(line,'span',progress(o.steps)+'%').className='push';
+ node(btn,'small',o.service+' · '+o.stage);const p=node(btn,'progress');p.max=100;p.value=progress(o.steps);
+ if(o.ends_on||o.internal.due)node(btn,'small',o.internal.due?'التسليم الداخلي '+o.internal.due:'نهاية الخدمة '+o.ends_on);
+ btn.onclick=()=>{if(o!==original&&allow()){select(o);msg('');$('editor').scrollIntoView({block:'nearest'})}};
+ }
+ if(!$('list').children.length)node($('list'),'p','لا توجد نتائج');
+}
+$('search').oninput=list;
+const fields={product:'service',stage:'stage',start:'starts_on',end:'ends_on',due:'due',subscription:'subscription',note:'note'};
+function select(o,keep=false){
+ original=o;dirty=false;list();$('editor').hidden=!o;if(!o)return;
+ draft=structuredClone(o);draft.internal.docs??=[];
+ $('company').textContent=o.organization;$('linked').textContent=o.linked?'حساب مرتبط':'بدون حساب';
+ for(const [id,k] of Object.entries(fields)){
+ const src=['due','subscription','note'].includes(id)?draft.internal:draft;
+ const input=$(id);input.value=src[k]??'';src[k]=input.value||(input.type==='date'?null:'');
+ input.oninput=()=>{src[k]=input.value||(input.type==='date'?null:'');changed()};
+ }
+ if(!keep){tab('tasks');$('filter').value='all'}
+ rows();rows(true);meter();
+}
+function tab(id){
+ document.querySelectorAll('[data-tab]').forEach(b=>{const active=b.dataset.tab===id;b.classList.toggle('active',active);$(b.dataset.tab).hidden=!active});
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+function changed(){dirty=true;msg('');meter()}
+function meter(){
+ const p=progress(draft.steps);
+ $('percent').textContent=draft.steps.filter(s=>s.done).length+' من '+draft.steps.length+' مهمة مكتملة · '+p+'%';
+ $('meter').value=p;$('dirty').textContent=dirty?'تعديلات غير محفوظة':'';$('save').disabled=$('discard').disabled=!dirty;
+}
+function rows(doc=false){
+ const root=$(doc?'docRows':'rows');root.replaceChildren();
+ const filter=$('filter').value;
+ for(const s of doc?draft.internal.docs:draft.steps){
+ if(!doc&&filter!=='all'&&s.done!==(filter==='done'))continue;
+ const line=node(root,'div');line.className='task'+(s.done?' done':'');
+ const check=node(line,'input');check.type='checkbox';check.checked=s.done;check.setAttribute('aria-label',doc?'تم الاستلام':'تم الإنجاز');
+ check.onchange=()=>{s.done=check.checked;changed();rows(doc)};
+ const text=node(line,'textarea');text.rows=2;text.value=s.title;text.maxLength=doc?150:500;text.placeholder=doc?'اسم المستند':'عنوان المهمة';text.oninput=()=>{s.title=text.value;changed()};
+ if(!doc){
+ const label=node(line,'label','على العميل');const flag=node(label,'input');flag.type='checkbox';flag.checked=s.client_action;flag.onchange=()=>{s.client_action=flag.checked;changed()};
+ }
+ if(doc||s.position==null){
+ node(line,'button','إزالة').onclick=()=>{const group=doc?draft.internal.docs:draft.steps;group.splice(group.indexOf(s),1);changed();rows(doc)};
+ }
+ }
+ if(!root.children.length)node(root,'p',doc?'لم تُسجّل مستندات داخلية بعد.':'لا توجد مهام في هذا العرض.');
+}
+$('filter').onchange=()=>rows();
+$('add').onclick=()=>{draft.steps.push({title:'',done:false,client_action:false});$('filter').value='all';changed();rows();$('rows').lastChild.querySelector('textarea').focus()};
+$('addDoc').onclick=()=>{draft.internal.docs.push({title:'',done:false});changed();rows(true);$('docRows').lastChild.querySelector('textarea').focus()};
+$('discard').onclick=()=>{if(allow()){select(original,true);msg('')}};
+$('save').onclick=()=>{
+ if(!draft.service.trim()||!draft.stage.trim()||(draft.starts_on&&draft.ends_on&&draft.ends_on<draft.starts_on)){tab('service');return msg('راجع اسم الخدمة والمرحلة وترتيب التواريخ.')}
+ if([...draft.steps,...draft.internal.docs].some(s=>!s.title.trim()))return msg('أكمل أسماء المهام والمستندات قبل الحفظ.');
+ run(()=>load(true));
+};
+$('view').onclick=()=>{
+ const box=$('preview');box.replaceChildren();
+ node(box,'h2',draft.organization);node(box,'p',draft.service+' · '+draft.stage);
+ node(box,'p','بداية الخدمة '+(draft.starts_on||'غير محددة')+' — النهاية '+(draft.ends_on||'غير محددة'));
+ node(box,'strong','إنجاز المهام '+progress(draft.steps)+'%');
+ const bar=node(box,'progress');bar.max=100;bar.value=progress(draft.steps);
+ node(box,'h3','المطلوب منك');const pending=draft.steps.filter(s=>s.client_action&&!s.done);
+ if(!pending.length)node(box,'p','لا توجد مهام مطلوبة منك حاليًا.');
+ const ul=node(box,'ul');pending.forEach(s=>node(ul,'li',s.title));
+ const details=node(box,'details');node(details,'summary','جميع خطوات التسليم');
+ draft.steps.forEach(s=>node(details,'p',(s.done?'✓ مكتمل · ':'متبقٍ · ')+s.title));$('modal').showModal();
+};
+$('close').onclick=()=>$('modal').close();
+const hash=new URLSearchParams(location.hash.slice(1));
+if(location.hash)history.replaceState(null,'',location.pathname);
+try{token=hash.get('access_token')||sessionStorage.getItem(key)}catch{}
+if(token){$('exit').hidden=false;$('login').hidden=false;run(()=>load())}else $('login').hidden=false;
+</script></html>
