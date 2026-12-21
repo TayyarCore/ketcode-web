@@ -4,6 +4,15 @@ const $ = selector => document.querySelector(selector);
 const message = $('#message');
 const ordering = new URLSearchParams(location.search).get('service') === 'smart';
 let email, token, config;
+const sessionKey = 'ketcode.factory.access';
+function saveSession(value) {
+  try {
+    if (value) sessionStorage.setItem(sessionKey, value);
+    else sessionStorage.removeItem(sessionKey);
+  } catch {
+    // Storage may be disabled. Keep the current page usable in memory.
+  }
+}
 const add = (parent, tag, value) => {
   const child = document.createElement(tag);
   child.textContent = value;
@@ -21,7 +30,11 @@ async function call(path, body) {
     body: body ? JSON.stringify(body) : undefined
   });
   if (!response.ok) {
-    if (response.status === 401 && token) location.reload();
+    if (response.status === 401 && token && headers.Authorization === 'Bearer ' + token) {
+      saveSession(null);
+      token = null;
+      location.reload();
+    }
     throw Error();
   }
   return response.status === 204 ? null : response.json();
@@ -86,6 +99,7 @@ bind('#otp',async value => {
   const session = await call('/auth/v1/verify',{email,token:value,type:'email'});
   if (!session.user?.email_confirmed_at || !session.access_token) throw Error();
   token = session.access_token;
+  saveSession(token);
   $('#otp').hidden = true;
   $('main').hidden = $('#exit').hidden = false;
   try { await refresh(); } catch { return 'تعذر تحميل الطلبات. اضغط تحديث الطلبات.'; }
@@ -98,24 +112,40 @@ bind('#request',async company => {
 },'تعذر تأكيد النتيجة. حدّث الطلبات قبل إعادة المحاولة.');
 bind('#reload',refresh,'تعذّر التحديث. حاول مجددًا.');
 $('#exit').onclick = async () => {
+  saveSession(null);
   $('main').hidden = true;
   try { await call('/auth/v1/logout?scope=local',{}); } finally { location.reload(); }
 };
 window.addEventListener('pageshow',event => { if (event.persisted) location.reload(); });
 
-async function acceptEmailLink() {
+async function restoreSession() {
   const fragment = new URLSearchParams(location.hash.slice(1));
-  if (!fragment.has('access_token') && !fragment.has('error')) return;
-  history.replaceState(null, '', location.pathname + location.search);
-  token = fragment.get('access_token');
+  const fromLink = fragment.has('access_token') || fragment.has('error');
+  if (fromLink) {
+    history.replaceState(null, '', location.pathname + location.search);
+    saveSession(null);
+    token = fragment.get('access_token');
+  } else {
+    try { token = sessionStorage.getItem(sessionKey); } catch { return; }
+    if (!token) return;
+  }
+  $('#email').hidden = true;
   try {
-    if (!token || !(await call('/auth/v1/user')).email_confirmed_at) throw Error();
-    $('#email').hidden = $('#otp').hidden = true;
+    if (!token || !(await call('/auth/v1/user')).email_confirmed_at) {
+      saveSession(null);
+      throw Error();
+    }
+    saveSession(token);
     $('main').hidden = $('#exit').hidden = false;
     await refresh();
   } catch {
-    if ($('main').hidden) token = null;
-    message.textContent = 'تعذر فتح الطلبات. اطلب رابطًا جديدًا أو حدّث الطلبات.';
+    if ($('main').hidden) {
+      token = null;
+      $('#email').hidden = false;
+      message.textContent = 'تعذر التحقق من الجلسة. حدّث الصفحة أو سجّل الدخول مجددًا.';
+    } else {
+      message.textContent = 'تعذر تحميل الطلبات. اضغط تحديث الطلبات.';
+    }
   }
 }
-acceptEmailLink();
+restoreSession();
