@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid request." }, { status: 400 });
   }
 
-  const { sessionId, language, messages } = parsed.data;
+  const { sessionId, language, messages, askName } = parsed.data;
   if (isRateLimited(`chat:${requestIdentity(request, sessionId)}`, CHAT_LIMIT, CHAT_WINDOW_MS)) {
     return Response.json({ error: publicError(language, "unavailable") }, { status: 429 });
   }
@@ -117,13 +117,14 @@ export async function POST(request: Request) {
         continue;
       }
 
+      const finalReply = askName ? reply + (language === "ar" ? "\n\nعلى فكرة، مين معي؟" : "\n\nBy the way, who am I speaking with?") : reply;
       try {
-        await persistTurn(turn, turnId, reply);
+        await persistTurn(turn, turnId, finalReply);
       } catch {
         console.error("Assistant transcript reply update failed");
         return Response.json({ error: publicError(language, "unavailable") }, { status: 503 });
       }
-      return Response.json({ reply });
+      return Response.json({ reply: finalReply });
     } catch (error) {
       console.warn("Sales assistant attempt failed", model, error instanceof Error ? error.name : "UnknownError");
     }
