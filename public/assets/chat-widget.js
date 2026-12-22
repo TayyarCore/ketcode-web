@@ -271,18 +271,18 @@
     namePending = false;
     state.messages.push({ role: 'user', content });
     state.sending = true; state.error = ''; render();
+    const askName = !visitorName && !nameAsked && state.messages.filter(m => m.role === 'user').length >= 3;
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId: state.sessionId, language: state.language, messages: state.messages.slice(-10) })
+        body: JSON.stringify({ sessionId: state.sessionId, language: state.language, messages: state.messages.slice(-10), askName })
       });
       const payload = await response.json();
       if (!response.ok || !payload.reply) throw new Error(payload.error || t.genericError);
-      let reply = payload.reply;
-      if (!visitorName && !nameAsked && state.messages.filter(m => m.role === 'user').length >= 3) {
+      const reply = payload.reply;
+      if (askName) {
         nameAsked = true;
         namePending = true;
-        reply += state.language === 'ar' ? '\n\nعلى فكرة، مين معي؟' : '\n\nBy the way, who am I speaking with?';
       }
       state.messages.push({ role: 'assistant', content: reply });
     } catch (error) {
