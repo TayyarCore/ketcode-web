@@ -11,7 +11,7 @@
       saving: 'جارٍ الحفظ...', cancel: 'إلغاء', leadSaved: 'تم استلام طلبك. سيتواصل معك فريق KetCode بعد مراجعة الاحتياج.',
       turnLimit: 'وصلت المحادثة إلى الحد المسموح. يمكنك طلب متابعة بشرية.',
       genericError: 'تعذر إكمال الطلب الآن. حاول مرة أخرى.',
-      notice: 'يعالج مزوّد ذكاء اصطناعي رسائلك. لا تشارك بيانات حساسة أو معلومات دفع.'
+      notice: 'تُحفظ رسائلك وردود المساعد لمراجعة الجودة ومتابعة الاستفسارات، ويعالجها مزوّد ذكاء اصطناعي. لا تشارك بيانات حساسة أو معلومات دفع.'
     },
     en: {
       title: 'KetCode Assistant', subtitle: "Real estate technology", open: 'Chat with us', close: 'Close',
@@ -24,7 +24,7 @@
       leadSaved: 'Your request was received. The KetCode team will review it and contact you.',
       turnLimit: 'This chat has reached its message limit. You can request a human follow-up.',
       genericError: 'The request could not be completed. Please try again.',
-      notice: 'An AI provider processes messages. Keep sensitive and payment details private.'
+      notice: 'Your messages and assistant replies are saved for quality review and enquiry follow-up and processed by an AI provider. Do not share sensitive or payment details.'
     }
   };
 
@@ -108,6 +108,7 @@
     header.insertBefore(languages, close);
 
     const messages = element('div', 'kc-chat-messages');
+    if (!state.messages.some(m => m.role === 'user')) messages.appendChild(element('p', 'kc-chat-note', t.notice));
     messages.setAttribute('aria-live', 'polite');
     state.messages.forEach((message, index) => {
       const row = element('div', 'kc-chat-message');
