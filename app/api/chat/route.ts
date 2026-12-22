@@ -32,6 +32,23 @@ async function productExcerpt(url: string) {
   return "";
 }
 
+
+// Only the server writes the transcript. Do not send browser-supplied assistant history to storage.
+async function persistTurn(turn: { session_id: string; language: string; user_message: string }, id: string, reply?: string) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Transcript storage not configured");
+  const endpoint = new URL("/rest/v1/assistant_turns", url);
+  if (reply !== undefined) endpoint.searchParams.set("id", "eq." + id);
+  const result = await fetch(endpoint, {
+    method: reply === undefined ? "POST" : "PATCH",
+    headers: { apikey: key, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify(reply === undefined ? { id, ...turn } : { assistant_message: reply }),
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!result.ok) throw new Error("Transcript storage failed");
+}
+
 export async function POST(request: Request) {
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > MAX_BODY_BYTES) return Response.json({ error: "Request too large." }, { status: 413 });
@@ -56,6 +73,15 @@ export async function POST(request: Request) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     return Response.json({ error: publicError(language, "configuration") }, { status: 503 });
+  }
+
+  const turnId = crypto.randomUUID();
+  const turn = { session_id: sessionId, language, user_message: messages[messages.length - 1].content };
+  try {
+    await persistTurn(turn, turnId);
+  } catch {
+    console.error("Assistant transcript insert failed");
+    return Response.json({ error: publicError(language, "unavailable") }, { status: 503 });
   }
 
   const reference = (await Promise.all([
@@ -91,6 +117,12 @@ export async function POST(request: Request) {
         continue;
       }
 
+      try {
+        await persistTurn(turn, turnId, reply);
+      } catch {
+        console.error("Assistant transcript reply update failed");
+        return Response.json({ error: publicError(language, "unavailable") }, { status: 503 });
+      }
       return Response.json({ reply });
     } catch (error) {
       console.warn("Sales assistant attempt failed", model, error instanceof Error ? error.name : "UnknownError");
