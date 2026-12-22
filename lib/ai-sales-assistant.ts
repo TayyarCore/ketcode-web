@@ -14,6 +14,7 @@ export const chatRequestSchema = z.object({
   sessionId: z.string().trim().min(16).max(128),
   language: languageSchema,
   messages: z.array(chatMessageSchema).min(1).max(10),
+  askName: z.boolean().optional(),
 });
 
 export const leadRequestSchema = z.object({
