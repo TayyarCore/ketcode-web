@@ -219,6 +219,7 @@ async function openAssistantSession(item){
  assistantSelected=item;$('assistantInterest').value=item.interest;$('assistantDetail').hidden=false;
  $('assistantLead').textContent=item.has_lead?'أرسل الزائر طلب متابعة بموافقته.':'لا يوجد طلب متابعة بموافقة الزائر.';
  const root=$('assistantTranscript');root.replaceChildren();
+ if(item.lead){node(root,'strong','بيانات المتابعة بموافقة الزائر');node(root,'p',item.lead.name+' · '+item.lead.contact_method+' · '+item.lead.contact);}
  node(root,'small',item.session_id);
  for(const t of turns){
  node(root,'small',timeLabel(t.created_at));node(root,'strong','الزائر');node(root,'p',t.user);
