@@ -35,7 +35,7 @@ dialog{width:min(550px,95%);color:inherit;overflow-wrap:anywhere}dialog::backdro
 <label hidden id="verify">رمز التحقق<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
 <button class="primary" id="send">أرسل رمز الدخول</button><button type="button" hidden id="reset">تغيير البريد أو إعادة الإرسال</button></form>
 <section hidden id="app">
-<div class="row"><h1>متابعة العملاء</h1><button class="push" id="reload">تحديث البيانات</button></div>
+<div class="row"><h1>متابعة العملاء</h1><button id="assistantOpen">محادثات المساعد</button><button class="push" id="reload">تحديث البيانات</button></div>
 <div id="stats"></div>
 <div class="grid"><aside><input id="search" type="search" placeholder="بحث بالمنشأة أو الخدمة أو المرحلة" aria-label="بحث">
 <div id="list"></div></aside>
@@ -53,6 +53,7 @@ dialog{width:min(550px,95%);color:inherit;overflow-wrap:anywhere}dialog::backdro
 <div id="notes" hidden><p class="badge">خاص بالفريق ولا يظهر للعميل</p><label>موعد التسليم الداخلي<input type="date" id="due"></label><label>ملاحظات المتابعة<textarea id="note" maxlength="5000" rows="7"></textarea></label></div>
 <footer class="row"><button class="primary" id="save">حفظ التغييرات</button><button id="discard">تراجع</button><small id="dirty"></small></footer>
 </section></div></section>
+<dialog id="assistantDialog" style="width:min(900px,95%);max-height:85vh"><div class="row"><h2>محادثات المساعد الذكي</h2><button id="assistantClose" class="push">إغلاق</button></div><p class="muted">آخر 100 محادثة خلال 90 يومًا · للفريق المخوّل فقط</p><input id="assistantSearch" type="search" placeholder="بحث في آخر رسالة أو رقم المحادثة"><div id="assistantList" style="max-height:260px;overflow:auto;margin:12px 0"></div><section id="assistantDetail" hidden><hr><div class="row"><h3>تفاصيل المحادثة</h3><select id="assistantInterest" aria-label="حالة الاهتمام"><option value="new">جديدة</option><option value="interested">مهتم</option><option value="follow_up">تحتاج متابعة</option><option value="closed">مغلقة</option></select><button id="assistantSave">حفظ التصنيف</button></div><p id="assistantLead" class="muted"></p><div id="assistantTranscript" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></section></dialog>
 <dialog id="modal"><button id="close">إغلاق</button><p class="muted">معاينة بطاقة العميل حسب التعديلات الحالية</p><div id="preview"></div></dialog>
 </main>
 <script type="module">
@@ -78,7 +79,7 @@ async function run(fn){
  busy=true;msg('جارٍ التحديث…');$('app').inert=$('login').inert=true;
  try{await fn()}catch(e){
  if(token&&['401','403'].includes(e.message)){
- dirty=false;orders=[];original=draft=null;clear();$('app').hidden=$('exit').hidden=true;$('login').hidden=false;reset();
+ dirty=false;orders=[];original=draft=null;if($('assistantDialog').open)$('assistantDialog').close();clearAssistant();clear();$('app').hidden=$('exit').hidden=true;$('login').hidden=false;reset();
  msg(e.message==='403'?'هذا الحساب غير مخوّل بإدارة المشاريع.':'انتهت الجلسة. سجّل الدخول مجددًا.');
  }else msg(e.message==='409'?'تعارض في البيانات. راجع التغييرات ثم حدّث البيانات.':token?'تعذر إتمام العملية. تحقق من الاتصال والبيانات وحاول مجددًا.':'تعذر الدخول. تحقق من البريد أو الرمز وحاول مرة أخرى.');
  }finally{busy=false;$('app').inert=$('login').inert=false}
@@ -199,6 +200,49 @@ $('view').onclick=()=>{
  draft.steps.forEach(s=>node(details,'p',(s.done?'✓ مكتمل · ':'متبقٍ · ')+s.title));$('modal').showModal();
 };
 $('close').onclick=()=>$('modal').close();
+let assistantRows=[], assistantSelected=null;
+const interestLabels={new:'جديدة',interested:'مهتم',follow_up:'تحتاج متابعة',closed:'مغلقة'};
+const timeLabel=v=>new Date(v).toLocaleString('ar-SA',{timeZone:'Asia/Riyadh',calendar:'gregory'});
+function drawAssistantList(){
+ const root=$('assistantList');root.replaceChildren();
+ const q=$('assistantSearch').value.trim().toLowerCase();
+ for(const item of assistantRows.filter(r=>(r.preview+' '+r.session_id).toLowerCase().includes(q))){
+ const b=node(root,'button');b.className='project';node(b,'strong',item.preview);
+ node(b,'small',timeLabel(item.last_at)+' · '+item.turns+' رسالة من الزائر · '+interestLabels[item.interest]+(item.has_lead?' · طلب متابعة مسجل':''));
+ b.onclick=()=>run(()=>openAssistantSession(item));
+ }
+ if(!root.children.length)node(root,'p','لا توجد محادثات في هذا العرض.');
+}
+async function openAssistantSession(item){
+ const turns=await call('/rest/v1/rpc/factory_assistant_conversations',{target_session:item.session_id});
+ if(!Array.isArray(turns))throw Error();
+ assistantSelected=item;$('assistantInterest').value=item.interest;$('assistantDetail').hidden=false;
+ $('assistantLead').textContent=item.has_lead?'أرسل الزائر طلب متابعة بموافقته.':'لا يوجد طلب متابعة بموافقة الزائر.';
+ const root=$('assistantTranscript');root.replaceChildren();
+ node(root,'small',item.session_id);
+ for(const t of turns){
+ node(root,'small',timeLabel(t.created_at));node(root,'strong','الزائر');node(root,'p',t.user);
+ node(root,'strong','المساعد');node(root,'p',t.assistant??'لم يكتمل الرد');node(root,'hr');
+ }
+ msg('');
+}
+function clearAssistant(){
+ assistantRows=[];assistantSelected=null;$('assistantList').replaceChildren();$('assistantTranscript').replaceChildren();$('assistantDetail').hidden=true;
+}
+$('assistantOpen').onclick=()=>run(async()=>{
+ clearAssistant();$('assistantSearch').value='';
+ assistantRows=await call('/rest/v1/rpc/factory_assistant_conversations',{});
+ if(!Array.isArray(assistantRows))throw Error();drawAssistantList();$('assistantDialog').showModal();msg('');
+});
+$('assistantSearch').oninput=drawAssistantList;
+$('assistantClose').onclick=()=>$('assistantDialog').close();
+$('assistantDialog').addEventListener('close',clearAssistant);
+$('assistantSave').onclick=()=>run(async()=>{
+ if(!assistantSelected)return;
+ const value=$('assistantInterest').value;
+ await call('/rest/v1/rpc/factory_assistant_conversations',{target_session:assistantSelected.session_id,new_interest:value});
+ assistantSelected.interest=value;drawAssistantList();msg('');$('assistantLead').textContent=(assistantSelected.has_lead?'طلب متابعة مسجل. ':'لا يوجد طلب متابعة بموافقة الزائر. ')+'تم حفظ التصنيف.';
+});
 const hash=new URLSearchParams(location.hash.slice(1));
 if(location.hash)history.replaceState(null,'',location.pathname);
 try{token=hash.get('access_token')||sessionStorage.getItem(key)}catch{}
