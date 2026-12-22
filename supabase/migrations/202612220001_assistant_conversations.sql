@@ -44,7 +44,8 @@ begin
  select t.session_id,max(t.created_at) last_at,min(t.created_at) first_at,count(*) turns,
  coalesce(r.interest,'new') interest,
  (array_agg(t.user_message order by t.created_at desc,t.id desc))[1] preview,
- exists(select 1 from public.leads l where l.session_id=t.session_id and l.consent_at is not null) has_lead
+ exists(select 1 from public.leads l where l.session_id=t.session_id and l.consent_at is not null) has_lead,
+ (select jsonb_build_object('name',l.name,'contact',l.contact,'contact_method',l.contact_method) from public.leads l where l.session_id=t.session_id and l.consent_at is not null order by l.consent_at desc limit 1) lead
  from public.assistant_turns t left join factory_private.assistant_reviews r on r.session_id=t.session_id
  where t.created_at>=now()-interval '90 days'
  group by t.session_id,r.interest order by max(t.created_at) desc limit 100
